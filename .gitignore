@@ -1,0 +1,8 @@
+.env
+bin/
+dist/
+*.out
+*.test
+coverage.out
+.idea/
+.vscode/
