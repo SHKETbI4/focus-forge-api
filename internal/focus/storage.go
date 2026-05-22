@@ -1,1 +1,91 @@
 package focus
+
+import (
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+type Storage struct {
+	sessions map[int64]FocusSession
+	nextID   int64
+	mtx      sync.RWMutex
+}
+
+func NewStorage() *Storage {
+	return &Storage{
+		sessions: make(map[int64]FocusSession),
+		nextID:   1,
+	}
+}
+
+func (s *Storage) Create(title, goal string, durationMinutes int) (FocusSession, error) {
+	title = strings.TrimSpace(title)
+	goal = strings.TrimSpace(goal)
+
+	if title == "" {
+		return FocusSession{}, ErrEmptyTitle
+	}
+	if goal == "" {
+		return FocusSession{}, ErrEmptyGoal
+	}
+	if durationMinutes <= 0 {
+		return FocusSession{}, ErrInvalidDuration
+	}
+
+	s.mtx.Lock()
+	defer s.mtx.Unlock()
+
+	newSession := FocusSession{
+		ID:              s.nextID,
+		Title:           title,
+		Goal:            goal,
+		DurationMinutes: durationMinutes,
+		Status:          StatusPlanned,
+		CreatedAt:       time.Now(),
+	}
+	s.sessions[s.nextID] = newSession
+	s.nextID++
+
+	return newSession, nil
+}
+
+func (s *Storage) List() []FocusSession {
+	s.mtx.RLock()
+
+	list := make([]FocusSession, 0, len(s.sessions))
+	for _, session := range s.sessions {
+		list = append(list, session)
+	}
+	s.mtx.RUnlock()
+
+	sort.Slice(list, func(i int, j int) bool { return list[i].ID < list[j].ID })
+
+	return list
+}
+
+func (s *Storage) Get(id int64) (FocusSession, error) {
+	s.mtx.RLock()
+	defer s.mtx.RUnlock()
+
+	val, ok := s.sessions[id]
+	if !ok {
+		return FocusSession{}, ErrSessionNotFound
+	}
+	return val, nil
+}
+
+func (s *Storage) Delete(id int64) error {
+	s.mtx.Lock()
+	defer s.mtx.Unlock()
+
+	_, ok := s.sessions[id]
+	if !ok {
+		return ErrSessionNotFound
+	}
+
+	delete(s.sessions, id)
+
+	return nil
+}

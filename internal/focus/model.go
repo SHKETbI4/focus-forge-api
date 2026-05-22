@@ -2,11 +2,13 @@ package focus
 
 import "time"
 
+type Status string
+
 const (
-	StatusPlanned   string = "planned"
-	StatusActive    string = "active"
-	StatusCompleted string = "compeleted"
-	StatusFailed    string = "failed"
+	StatusPlanned   Status = "planned"
+	StatusActive    Status = "active"
+	StatusCompleted Status = "completed"
+	StatusFailed    Status = "failed"
 )
 
 type FocusSession struct {
@@ -14,7 +16,7 @@ type FocusSession struct {
 	Title           string
 	Goal            string
 	DurationMinutes int
-	Status          string
+	Status          Status
 	CreatedAt       time.Time
 	StartedAt       *time.Time
 	FinishedAt      *time.Time
