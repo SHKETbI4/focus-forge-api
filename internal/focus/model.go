@@ -12,13 +12,13 @@ const (
 )
 
 type FocusSession struct {
-	ID              int64
-	Title           string
-	Goal            string
-	DurationMinutes int
-	Status          Status
-	CreatedAt       time.Time
-	StartedAt       *time.Time
-	FinishedAt      *time.Time
-	ResultNote      string
+	ID              int64      `json:"id"`
+	Title           string     `json:"title"`
+	Goal            string     `json:"goal"`
+	DurationMinutes int        `json:"duration_minutes"`
+	Status          Status     `json:"status"`
+	CreatedAt       time.Time  `json:"created_at"`
+	StartedAt       *time.Time `json:"started_at"`
+	FinishedAt      *time.Time `json:"finished_at"`
+	ResultNote      string     `json:"result_note"`
 }
