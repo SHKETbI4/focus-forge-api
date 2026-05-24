@@ -76,10 +76,6 @@ func (h *Handler) HandleSessions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) HandleSessionsByID(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, ErrMethodNotAllowed.Error())
-		return
-	}
 	idString := strings.TrimPrefix(r.URL.Path, "/sessions/")
 	if idString == "" {
 		writeError(w, http.StatusBadRequest, ErrInvalidID.Error())
@@ -94,14 +90,31 @@ func (h *Handler) HandleSessionsByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, ErrInvalidID.Error())
 		return
 	}
-	session, err := h.storage.Get(id)
-	if errors.Is(err, ErrSessionNotFound) {
-		writeError(w, http.StatusNotFound, ErrSessionNotFound.Error())
+	switch r.Method {
+	case http.MethodGet:
+		session, err := h.storage.Get(id)
+		if errors.Is(err, ErrSessionNotFound) {
+			writeError(w, http.StatusNotFound, ErrSessionNotFound.Error())
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, ErrInternalServer.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, session)
+	case http.MethodDelete:
+		err := h.storage.Delete(id)
+		if errors.Is(err, ErrSessionNotFound) {
+			writeError(w, http.StatusNotFound, ErrSessionNotFound.Error())
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, ErrInternalServer.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 		return
+	default:
+		writeError(w, http.StatusMethodNotAllowed, ErrMethodNotAllowed.Error())
 	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, ErrInternalServer.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, session)
 }
