@@ -2,7 +2,10 @@ package focus
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strconv"
+	"strings"
 )
 
 // --- structs --- //
@@ -67,7 +70,38 @@ func (h *Handler) HandleSessions(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusCreated, s)
 	default:
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		writeError(w, http.StatusMethodNotAllowed, ErrMethodNotAllowed.Error())
 	}
 
+}
+
+func (h *Handler) HandleSessionsByID(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, ErrMethodNotAllowed.Error())
+		return
+	}
+	idString := strings.TrimPrefix(r.URL.Path, "/sessions/")
+	if idString == "" {
+		writeError(w, http.StatusBadRequest, ErrInvalidID.Error())
+		return
+	}
+	id, err := strconv.ParseInt(idString, 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, ErrInvalidID.Error())
+		return
+	}
+	if id <= 0 {
+		writeError(w, http.StatusBadRequest, ErrInvalidID.Error())
+		return
+	}
+	session, err := h.storage.Get(id)
+	if errors.Is(err, ErrSessionNotFound) {
+		writeError(w, http.StatusNotFound, ErrSessionNotFound.Error())
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, ErrInternalServer.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, session)
 }

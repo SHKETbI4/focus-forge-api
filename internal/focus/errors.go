@@ -10,4 +10,10 @@ var (
 	ErrInvalidDuration = errors.New("duration must be positive")
 
 	ErrSessionNotFound = errors.New("session not found")
+
+	ErrMethodNotAllowed = errors.New("methond not allowed")
+
+	ErrInvalidID = errors.New("invalid session id")
+
+	ErrInternalServer = errors.New("internal server error")
 )
