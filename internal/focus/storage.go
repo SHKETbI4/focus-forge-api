@@ -65,6 +65,22 @@ func (s *Storage) List() []FocusSession {
 	return list
 }
 
+func (s *Storage) ListByStatus(status Status) []FocusSession {
+	s.mtx.RLock()
+
+	list := make([]FocusSession, 0)
+	for _, session := range s.sessions {
+		if session.Status == status {
+			list = append(list, session)
+		}
+	}
+
+	s.mtx.RUnlock()
+
+	sort.Slice(list, func(i int, j int) bool { return list[i].ID < list[j].ID })
+	return list
+}
+
 func (s *Storage) Get(id int64) (FocusSession, error) {
 	s.mtx.RLock()
 	defer s.mtx.RUnlock()

@@ -55,8 +55,24 @@ func NewHandler(storage *Storage) *Handler {
 func (h *Handler) HandleSessions(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		sessions := h.storage.List()
+		query := r.URL.Query().Get("status")
+		if query == "" {
+			sessions := h.storage.List()
+			writeJSON(w, http.StatusOK, sessions)
+			return
+		}
+		parsedStatus, err := ParseStatus(query)
+		if err != nil {
+			if errors.Is(err, ErrInvalidStatus) {
+				writeError(w, http.StatusBadRequest, ErrInvalidStatus.Error())
+				return
+			}
+			writeError(w, http.StatusInternalServerError, ErrInternalServer.Error())
+			return
+		}
+		sessions := h.storage.ListByStatus(parsedStatus)
 		writeJSON(w, http.StatusOK, sessions)
+		return
 	case http.MethodPost:
 		var session CreateSessionRequest
 		if err := json.NewDecoder(r.Body).Decode(&session); err != nil {

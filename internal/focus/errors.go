@@ -16,4 +16,6 @@ var (
 	ErrInvalidID = errors.New("invalid session id")
 
 	ErrInternalServer = errors.New("internal server error")
+
+	ErrInvalidStatus = errors.New("invalid status")
 )

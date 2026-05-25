@@ -22,3 +22,17 @@ type FocusSession struct {
 	FinishedAt      *time.Time `json:"finished_at"`
 	ResultNote      string     `json:"result_note"`
 }
+
+func ParseStatus(s string) (Status, error) {
+	switch Status(s) {
+	case StatusPlanned:
+		return StatusPlanned, nil
+	case StatusFailed:
+		return StatusFailed, nil
+	case StatusCompleted:
+		return StatusCompleted, nil
+	case StatusActive:
+		return StatusActive, nil
+	}
+	return "", ErrInvalidStatus
+}
