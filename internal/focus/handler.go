@@ -19,6 +19,10 @@ type CreateSessionRequest struct {
 	DurationMinutes int    `json:"duration_minutes"`
 }
 
+type FinishSessionRequest struct {
+	ResultNote string `json:"result_note"`
+}
+
 type errorResponse struct {
 	Error string `json:"error"`
 }
@@ -41,6 +45,22 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, errorResponse{
 		Error: msg,
 	})
+}
+
+func handleSessionError(w http.ResponseWriter, err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, ErrSessionNotFound) {
+		writeError(w, http.StatusNotFound, ErrSessionNotFound.Error())
+		return true
+	}
+	if errors.Is(err, ErrInvalidStatusTransition) {
+		writeError(w, http.StatusConflict, ErrInvalidStatusTransition.Error())
+		return true
+	}
+	writeError(w, http.StatusInternalServerError, ErrInternalServer.Error())
+	return true
 }
 
 // ---------------//
@@ -92,7 +112,17 @@ func (h *Handler) HandleSessions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) HandleSessionsByID(w http.ResponseWriter, r *http.Request) {
-	idString := strings.TrimPrefix(r.URL.Path, "/sessions/")
+	idAndAction := strings.TrimPrefix(r.URL.Path, "/sessions/")
+	if idAndAction == "" {
+		writeError(w, http.StatusBadRequest, ErrInvalidID.Error())
+		return
+	}
+	parts := strings.Split(idAndAction, "/")
+	if len(parts) != 1 && len(parts) != 2 {
+		writeError(w, http.StatusBadRequest, ErrInvalidPath.Error())
+		return
+	}
+	idString := parts[0]
 	if idString == "" {
 		writeError(w, http.StatusBadRequest, ErrInvalidID.Error())
 		return
@@ -106,31 +136,70 @@ func (h *Handler) HandleSessionsByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, ErrInvalidID.Error())
 		return
 	}
-	switch r.Method {
-	case http.MethodGet:
-		session, err := h.storage.Get(id)
-		if errors.Is(err, ErrSessionNotFound) {
-			writeError(w, http.StatusNotFound, ErrSessionNotFound.Error())
+	if len(parts) == 1 {
+		switch r.Method {
+		case http.MethodGet:
+			session, err := h.storage.Get(id)
+			if handleSessionError(w, err) {
+				return
+			}
+			writeJSON(w, http.StatusOK, session)
+			return
+		case http.MethodDelete:
+			err := h.storage.Delete(id)
+			if handleSessionError(w, err) {
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		default:
+			writeError(w, http.StatusMethodNotAllowed, ErrMethodNotAllowed.Error())
 			return
 		}
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, ErrInternalServer.Error())
+	} else if len(parts) == 2 {
+		if r.Method != http.MethodPatch {
+			writeError(w, http.StatusMethodNotAllowed, ErrMethodNotAllowed.Error())
 			return
 		}
-		writeJSON(w, http.StatusOK, session)
-	case http.MethodDelete:
-		err := h.storage.Delete(id)
-		if errors.Is(err, ErrSessionNotFound) {
-			writeError(w, http.StatusNotFound, ErrSessionNotFound.Error())
+		actionString := parts[1]
+		if actionString == "" {
+			writeError(w, http.StatusBadRequest, ErrInvalidAction.Error())
 			return
 		}
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, ErrInternalServer.Error())
+		switch actionString {
+		case "start":
+			session, err := h.storage.StartSession(id)
+			if handleSessionError(w, err) {
+				return
+			}
+			writeJSON(w, http.StatusOK, session)
 			return
+		case "complete":
+			var resultNote FinishSessionRequest
+			if err := json.NewDecoder(r.Body).Decode(&resultNote); err != nil {
+				writeError(w, http.StatusBadRequest, "invalid json body")
+				return
+			}
+			session, err := h.storage.CompleteSession(id, resultNote.ResultNote)
+			if handleSessionError(w, err) {
+				return
+			}
+			writeJSON(w, http.StatusOK, session)
+			return
+		case "fail":
+			var resultNote FinishSessionRequest
+			if err := json.NewDecoder(r.Body).Decode(&resultNote); err != nil {
+				writeError(w, http.StatusBadRequest, "invalid json body")
+				return
+			}
+			session, err := h.storage.FailSession(id, resultNote.ResultNote)
+			if handleSessionError(w, err) {
+				return
+			}
+			writeJSON(w, http.StatusOK, session)
+			return
+		default:
+			writeError(w, http.StatusBadRequest, ErrInvalidAction.Error())
 		}
-		w.WriteHeader(http.StatusNoContent)
-		return
-	default:
-		writeError(w, http.StatusMethodNotAllowed, ErrMethodNotAllowed.Error())
 	}
 }

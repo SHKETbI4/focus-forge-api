@@ -105,3 +105,71 @@ func (s *Storage) Delete(id int64) error {
 
 	return nil
 }
+
+func (s *Storage) StartSession(id int64) (FocusSession, error) {
+	s.mtx.Lock()
+	defer s.mtx.Unlock()
+
+	session, ok := s.sessions[id]
+	if !ok {
+		return FocusSession{}, ErrSessionNotFound
+	}
+
+	if session.Status != StatusPlanned {
+		return FocusSession{}, ErrInvalidStatusTransition
+	}
+
+	now := time.Now()
+	session.StartedAt = &now
+	session.Status = StatusActive
+
+	s.sessions[id] = session
+
+	return session, nil
+}
+
+func (s *Storage) CompleteSession(id int64, resultNote string) (FocusSession, error) {
+	s.mtx.Lock()
+	defer s.mtx.Unlock()
+
+	session, ok := s.sessions[id]
+	if !ok {
+		return FocusSession{}, ErrSessionNotFound
+	}
+
+	if session.Status != StatusActive {
+		return FocusSession{}, ErrInvalidStatusTransition
+	}
+
+	session.ResultNote = strings.TrimSpace(resultNote)
+	now := time.Now()
+	session.FinishedAt = &now
+	session.Status = StatusCompleted
+
+	s.sessions[id] = session
+
+	return session, nil
+}
+
+func (s *Storage) FailSession(id int64, resultNote string) (FocusSession, error) {
+	s.mtx.Lock()
+	defer s.mtx.Unlock()
+
+	session, ok := s.sessions[id]
+	if !ok {
+		return FocusSession{}, ErrSessionNotFound
+	}
+
+	if session.Status != StatusActive {
+		return FocusSession{}, ErrInvalidStatusTransition
+	}
+
+	session.ResultNote = strings.TrimSpace(resultNote)
+	now := time.Now()
+	session.FinishedAt = &now
+	session.Status = StatusFailed
+
+	s.sessions[id] = session
+
+	return session, nil
+}
