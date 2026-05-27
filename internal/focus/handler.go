@@ -301,3 +301,12 @@ func (h *Handler) HandleSessionsByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 }
+
+func (h *Handler) HandleStats(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, ErrMethodNotAllowed.Error())
+		return
+	}
+	stats := h.storage.GetStats()
+	writeJSON(w, http.StatusOK, stats)
+}

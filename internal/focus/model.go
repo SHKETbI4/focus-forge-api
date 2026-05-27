@@ -31,6 +31,17 @@ type Distraction struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type Stats struct {
+	TotalSessions           int     `json:"total_sessions"`
+	PlannedSessions         int     `json:"planned_sessions"`
+	ActiveSessions          int     `json:"active_sessions"`
+	CompletedSessions       int     `json:"completed_sessions"`
+	FailedSessions          int     `json:"failed_sessions"`
+	TotalFocusMinutes       int     `json:"total_focus_minutes"`
+	TotalDistractionMinutes int     `json:"total_distraction_minutes"`
+	CompletionRate          float64 `json:"completion_rate"`
+}
+
 func ParseStatus(s string) (Status, error) {
 	switch Status(s) {
 	case StatusPlanned:

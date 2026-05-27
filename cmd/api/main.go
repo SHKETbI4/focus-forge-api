@@ -22,6 +22,7 @@ func main() {
 	http.HandleFunc("/health", healthHandler)
 	http.HandleFunc("/sessions", h.HandleSessions)
 	http.HandleFunc("/sessions/", h.HandleSessionsByID)
+	http.HandleFunc("/stats", h.HandleStats)
 
 	err := http.ListenAndServe(":8080", nil)
 	if err != nil {

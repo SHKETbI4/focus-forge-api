@@ -105,6 +105,12 @@ func (s *Storage) Delete(id int64) error {
 		return ErrSessionNotFound
 	}
 
+	for _, distraction := range s.distractions {
+		if distraction.SessionID == id {
+			delete(s.distractions, distraction.ID)
+		}
+	}
+
 	delete(s.sessions, id)
 
 	return nil
@@ -252,4 +258,39 @@ func (s *Storage) DeleteDistraction(sessionID, distractionID int64) error {
 	delete(s.distractions, distractionID)
 
 	return nil
+}
+
+func (s *Storage) GetStats() Stats {
+	s.mtx.RLock()
+	defer s.mtx.RUnlock()
+
+	if len(s.sessions) == 0 {
+		return Stats{}
+	}
+
+	stats := Stats{
+		TotalSessions: len(s.sessions),
+	}
+
+	for _, session := range s.sessions {
+		switch session.Status {
+		case StatusPlanned:
+			stats.PlannedSessions++
+		case StatusActive:
+			stats.ActiveSessions++
+		case StatusCompleted:
+			stats.CompletedSessions++
+		case StatusFailed:
+			stats.FailedSessions++
+		}
+		stats.TotalFocusMinutes += session.DurationMinutes
+	}
+
+	for _, distraction := range s.distractions {
+		stats.TotalDistractionMinutes += distraction.Minutes
+	}
+
+	stats.CompletionRate = float64(stats.CompletedSessions) / float64(stats.TotalSessions) * 100
+
+	return stats
 }
