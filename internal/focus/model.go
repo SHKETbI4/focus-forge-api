@@ -23,6 +23,14 @@ type FocusSession struct {
 	ResultNote      string     `json:"result_note"`
 }
 
+type Distraction struct {
+	ID        int64     `json:"id"`
+	Reason    string    `json:"reason"`
+	SessionID int64     `json:"session_id"`
+	Minutes   int       `json:"minutes"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 func ParseStatus(s string) (Status, error) {
 	switch Status(s) {
 	case StatusPlanned:
